@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Gradual Android Build
 
 on:
   workflow_dispatch:
@@ -6,7 +6,7 @@ on:
     branches: [ main ]
 
 jobs:
-  build:
+  stage-1-prepare:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -18,7 +18,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Prepare Gradle project files
+      - name: Prepare Gradle files
         run: |
           if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
             cat << 'EOF' > settings.gradle
@@ -49,13 +49,48 @@ jobs:
           EOF
           fi
 
-      - name: Setup Gradle
+          ls -la
+          ls -la app app/src/main app/src/main/java/com/example/mockgpsfav
+
+  stage-2-compile:
+    needs: stage-1-prepare
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle with cache
         uses: gradle/gradle-build-action@v3
 
-      - name: Build Debug APK
+      - name: Compile classes first
+        run: gradle compileDebugJavaWithJavac --stacktrace
+
+  stage-3-package:
+    needs: stage-2-compile
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle with cache
+        uses: gradle/gradle-build-action@v3
+
+      - name: Assemble Debug APK
         run: gradle assembleDebug --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: mock-gps-apk
